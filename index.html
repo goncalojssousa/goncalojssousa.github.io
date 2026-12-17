@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Análise Crítica: Previsão de Financial Distress com Machine Learning</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            accent: '#BF2723',
+            accentDark: '#991F1C',
+            ink: '#111111',
+            inkSoft: '#1A1A1A',
+            muted: '#555555',
+            line: '#E0E0E0',
+            surface: '#F5F5F5',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #FFFFFF;
+      color: #111111;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Slide transitions */
+    .slide {
+      display: none;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      min-height: calc(100vh - 116px);
+    }
+
+    .slide.active {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Subtle scrollbar for slide overflow on smaller screens */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F5F5F5;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CCCCCC;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #BF2723;
+    }
+
+    /* Custom checklist checkbox */
+    .thesis-check:checked + span {
+      text-decoration: line-through;
+      color: #888888;
+    }
+
+    /* Interactive pipeline step active state */
+    .pipeline-step.active {
+      border-color: #BF2723;
+      background-color: #FFFFFF;
+      box-shadow: 0 6px 20px rgba(191, 39, 35, 0.12);
+    }
+    .pipeline-step.active .step-badge {
+      background-color: #BF2723;
+      color: #FFFFFF;
+    }
+  </style>
+</head>
+<body class="bg-white text-ink antialiased flex flex-col min-h-screen">
+
+  <!-- TOP PROGRESS BAR -->
+  <div class="fixed top-0 left-0 right-0 h-1 bg-[#E0E0E0] z-50">
+    <div id="progressBar" class="h-full bg-[#BF2723] transition-all duration-300 ease-out" style="width: 9.09%;"></div>
+  </div>
+
+  <!-- HEADER BAR -->
+  <header class="sticky top-1 z-40 bg-white/95 backdrop-blur border-b border-line px-4 sm:px-8 h-14 flex items-center justify-between">
+    <div class="flex items-center gap-3 min-w-0">
+      <span class="w-2.5 h-2.5 rounded-full bg-accent shrink-0"></span>
+      <span class="text-xs sm:text-sm font-semibold tracking-tight text-ink truncate">
+        Kristanti et al. (2024) · <span class="text-muted font-normal hidden sm:inline">Previsão de Financial Distress com ML</span>
+      </span>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <!-- Slide Counter -->
+      <span id="slideCounterHeader" class="text-xs font-semibold tabular-nums px-2.5 py-1 rounded-full bg-surface text-ink border border-line">
+        1 / 11
+      </span>
+
+      <!-- Overview / Index Dropdown Button -->
+      <div class="relative">
+        <button id="indexToggleBtn" type="button"
+          class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md border border-line bg-white hover:bg-surface text-ink transition cursor-pointer"
+          aria-expanded="false" aria-haspopup="true">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          <span class="hidden sm:inline">Índice</span>
+        </button>
+
+        <!-- Dropdown Menu -->
+        <div id="indexDropdown"
+          class="hidden absolute right-0 mt-2 w-72 sm:w-80 bg-white border border-line rounded-xl shadow-xl py-2 z-50 max-h-[75vh] overflow-y-auto">
+          <div class="px-4 py-2 border-b border-line text-[11px] uppercase tracking-wider font-semibold text-muted">
+            Navegação Rápida (11 Slides)
+          </div>
+          <div id="indexList" class="divide-y divide-[#F0F0F0]"></div>
+        </div>
+      </div>
+
+      <!-- Fullscreen Button -->
+      <button id="fullscreenBtn" type="button" title="Ecrã inteiro"
+        class="p-1.5 rounded-md border border-line bg-white hover:bg-surface text-ink transition cursor-pointer">
+        <svg id="fsEnterIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4" />
+        </svg>
+        <svg id="fsExitIcon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4m11-5v5h5m-5 11v-5h5M9 20v-5H4" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN SLIDES CONTAINER -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-10 flex flex-col justify-center">
+
+    <!-- ==================== SLIDE 1: CAPA ==================== -->
+    <section class="slide active flex-col justify-center" data-title="Capa">
+      <div class="max-w-4xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F5F5F5] border border-line text-xs font-semibold tracking-wider uppercase text-accent mb-6">
+          Projeto de Tese · Análise Crítica de Artigo
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-ink leading-[1.1] mb-6">
+          Análise Crítica: Previsão de <span class="text-accent">Financial Distress</span> com Machine Learning
+        </h1>
+
+        <p class="text-base sm:text-xl text-muted leading-relaxed mb-8 border-l-4 border-accent pl-5 py-1 bg-[#F8F9FA] rounded-r-lg">
+          “Advancing financial analytics: Integrating XGBoost, LSTM, and Random Forest Algorithms for precision forecasting of corporate financial distress”
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-muted mb-10 pt-4 border-t border-line">
+          <div>
+            <p class="font-semibold text-ink mb-1">Autores &amp; Publicação</p>
+            <p>Kristanti, F. T., Febrianta, M. Y., Salim, D. F., Riyadh, H. A., Sagama, Y., &amp; Beshr, B. A. H. (2024)</p>
+            <p class="text-xs mt-1">Journal of Infrastructure, Policy and Development, 8(8), 4972</p>
+          </div>
+          <div>
+            <p class="font-semibold text-ink mb-1">Contexto da Investigação</p>
+            <p>Previsão de Financial Distress, Risco e Falência Empresarial com Técnicas de Machine Learning</p>
+            <p class="text-xs mt-1 font-medium text-accent">DOI: 10.24294/jipd.v8i8.4972</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4">
+          <button type="button" onclick="goToSlide(1)"
+            class="inline-flex items-center gap-2 bg-accent hover:bg-accentDark text-white font-semibold px-6 py-3 rounded-lg shadow-sm transition cursor-pointer">
+            Iniciar Apresentação
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+          <span class="text-xs text-[#888888]">Use as setas <kbd class="px-1.5 py-0.5 bg-surface border border-line rounded text-ink font-mono">←</kbd> <kbd class="px-1.5 py-0.5 bg-surface border border-line rounded text-ink font-mono">→</kbd> do teclado para navegar</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: JUSTIFICAÇÃO & LIGAÇÃO ==================== -->
+    <section class="slide flex-col justify-center" data-title="Justificação &amp; Avaliação de Desempenho">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-accent mb-2">02 · Enquadramento</p>
+        <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
+          Justificação da Escolha &amp; Ligação à Avaliação de Desempenho
+        </h2>
+      </div>
+
+      <!-- Flow: 3 Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div class="bg-[#F8F9FA] border border-line rounded-xl p-6 flex flex-col justify-between relative">
+          <div>
+            <div class="w-9 h-9 rounded-lg bg-ink text-white flex items-center justify-center font-bold text-sm mb-4">1</div>
+            <h3 class="text-lg font-bold text-ink mb-2">Avaliação de Desempenho</h3>
+            <p class="text-sm text-muted leading-relaxed">
+              Análise sistemática de rácios de <strong>rendibilidade, liquidez, solvabilidade e eficiência operacional</strong> extraídos das demonstrações financeiras.
+            </p>
+          </div>
+          <div class="hidden md:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-white border border-line items-center justify-center text-accent font-bold text-xs">→</div>
+        </div>
+
+        <div class="bg-[#F8F9FA] border border-line rounded-xl p-6 flex flex-col justify-between relative">
+          <div>
+            <div class="w-9 h-9 rounded-lg bg-accent text-white flex items-center justify-center font-bold text-sm mb-4">2</div>
+            <h3 class="text-lg font-bold text-ink mb-2">Sinais Precoces de Deterioração</h3>
+            <p class="text-sm text-muted leading-relaxed">
+              Quedas contínuas nas margens operacionais e na cobertura de juros (<em>Interest Coverage</em>) antecedem o incumprimento e o <em>financial distress</em>.
+            </p>
+          </div>
+          <div class="hidden md:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-white border border-line items-center justify-center text-accent font-bold text-xs">→</div>
+        </div>
+
+        <div class="bg-white border-2 border-ink rounded-xl p-6 flex flex-col justify-between shadow-sm">
+          <div>
+            <div class="w-9 h-9 rounded-lg bg-ink text-white flex items-center justify-center font-bold text-sm mb-4">3</div>
+            <h3 class="text-lg font-bold text-ink mb-2">Previsão de Falência (ML)</h3>
+            <p class="text-sm text-muted leading-relaxed">
+              Modelos não lineares (<strong>XGBoost, Random Forest, LSTM</strong>) combinam dezenas de indicadores para classificar risco com elevada precisão.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Why chosen for thesis -->
+      <div class="bg-surface border border-line rounded-xl p-6">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-ink mb-3 flex items-center gap-2">
+          <span class="w-1.5 h-4 bg-accent rounded-full"></span>
+          Relevância Direta para o Nosso Projeto de Tese
+        </h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm text-muted">
+          <div class="bg-white p-4 rounded-lg border border-line">
+            <p class="font-semibold text-ink mb-1">Amplitude de Indicadores</p>
+            <p>Integra <strong>69 rácios financeiros</strong>, ligando diretamente métricas de desempenho a risco de falência.</p>
+          </div>
+          <div class="bg-white p-4 rounded-lg border border-line">
+            <p class="font-semibold text-ink mb-1">Comparação Metodológica</p>
+            <p>Contrasta métodos <em>ensemble</em> (árvores) com <em>Deep Learning</em> (LSTM) e SVM no mesmo dataset.</p>
+          </div>
+          <div class="bg-white p-4 rounded-lg border border-line">
+            <p class="font-semibold text-ink mb-1">Desequilíbrio de Classes</p>
+            <p>Aborda um problema central na tese (poucas falências vs. muitas empresas saudáveis) via <strong>SMOTE vs. RUS</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: OBJETIVOS & LITERATURA ==================== -->
+    <section class="slide flex-col justify-center" data-title="Objetivos &amp; Referencial Teórico">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-accent mb-2">03 · Literatura Subjacente</p>
+        <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
+          Objetivos &amp; Evolução do Referencial Teórico
+        </h2>
+      </div>
+
+      <!-- Objectives -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div class="bg-white border border-line border-t-4 border-t-ink rounded-lg p-4">
+          <p class="text-xs font-bold text-muted uppercase mb-1">Objetivo 1</p>
+          <p class="text-sm font-medium text-ink">Comparar modelos de ML (DT, RF, XGBoost, LSTM e SVM) na previsão de <em>distress</em> na bolsa da Indonésia (IDX).</p>
+        </div>
+        <div class="bg-white border border-line border-t-4 border-t-accent rounded-lg p-4">
+          <p class="text-xs font-bold text-accent uppercase mb-1">Objetivo 2</p>
+          <p class="text-sm font-medium text-ink">Avaliar o impacto de técnicas de balanceamento de classes (<strong>SMOTE vs. RUS</strong>) na robustez preditiva.</p>
+        </div>
+        <div class="bg-white border border-line border-t-4 border-t-ink rounded-lg p-4">
+          <p class="text-xs font-bold text-muted uppercase mb-1">Objetivo 3</p>
+          <p class="text-sm font-medium text-ink">Identificar os rácios financeiros determinantes através de <em>Feature Importance</em> e interpretabilidade.</p>
+        </div>
+      </div>
+
+      <!-- Interactive Timeline -->
+      <div class="bg-[#F8F9FA] border border-line rounded-xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-ink">Evolução Teórica Citada no Artigo (Clique para explorar)</h3>
+          <span class="text-xs text-muted">1932 → 2024</span>
+        </div>
+
+        <div id="timelineButtons" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-5"></div>
+
+        <div id="timelineDetail" class="bg-white border border-line rounded-lg p-5 min-h-[108px] flex flex-col justify-center">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: AMOSTRA E VARIÁVEIS ==================== -->
+    <section class="slide flex-col justify-center" data-title="Amostra e Variáveis">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-accent mb-2">04 · Dados Empíricos</p>
+        <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
+          Amostra e Definição das Variáveis
+        </h2>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="bg-surface border border-line rounded-xl p-5">
+          <p class="text-3xl sm:text-4xl font-extrabold text-ink tabular-nums">437</p>
+          <p class="text-xs font-semibold uppercase tracking-wide text-muted mt-1">Empresas (IDX)</p>
+          <p class="text-xs text-[#888888] mt-0.5">Bolsa da Indonésia</p>
+        </div>
+        <div class="bg-surface border border-line rounded-xl p-5">
+          <p class="text-3xl sm:text-4xl font-extrabold text-ink tabular-nums">10</p>
+          <p class="text-xs font-semibold uppercase tracking-wide text-muted mt-1">Anos de Dados</p>
+          <p class="text-xs text-[#888888] mt-0.5">Período 2013 – 2022</p>
+        </div>
+        <div class="bg-surface border border-line rounded-xl p-5">
+          <p class="text-3xl sm:text-4xl font-extrabold text-accent tabular-nums">4.370</p>
+          <p class="text-xs font-semibold uppercase tracking-wide text-muted mt-1">Observações</p>
+          <p class="text-xs text-[#888888] mt-0.5">14,9% em Distress (Y=1)</p>
+        </div>
+        <div class="bg-surface border border-line rounded-xl p-5">
+          <p class="text-3xl sm:text-4xl font-extrabold text-ink tabular-nums">72</p>
+          <p class="text-xs font-semibold uppercase tracking-wide text-muted mt-1">Features Totais</p>
+          <p class="text-xs text-[#888888] mt-0.5">69 rácios + 3 ident./target</p>
+        </div>
+      </div>
+
+      <!-- Target Variable Definition -->
+      <div class="bg-white border border-line border-l-4 border-l-accent rounded-r-xl p-4 mb-6 text-sm">
+        <span class="font-bold text-ink">Variável Dependente (Y):</span>
+        <span class="text-muted"> Binária (<strong class="text-ink">0 = Não Distress</strong>, <strong class="text-accent">1 = Distress</strong>) baseada no <strong>EBIT nos anos t e t-1</strong>. A incapacidade consecutiva de gerar lucro operacional compromete o pagamento de juros, dívida e impostos, empurrando a empresa para eventual falência.</span>
+      </div>
+
+      <!-- Interactive Tabs for Ratios -->
+      <div class="bg-[#F8F9FA] border border-line rounded-xl p-5">
+        <div class="flex flex-wrap gap-2 mb-4" id="ratioTabs">
+          <button type="button" data-cat="rentabilidade" class="ratio-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-accent text-white cursor-pointer transition">Rentabilidade</button>
+          <button type="button" data-cat="liquidez" class="ratio-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-ink border border-line hover:bg-surface cursor-pointer transition">Liquidez</button>
+          <button type="button" data-cat="solvabilidade" class="ratio-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-ink border border-line hover:bg-surface cursor-pointer transition">Solvabilidade / Dívida</button>
+          <button type="button" data-cat="eficiencia" class="ratio-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-ink border border-line hover:bg-surface cursor-pointer transition">Eficiência &amp; Cash Flow</button>
+        </div>
+
+        <div id="ratioContent" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: METODOLOGIA & PIPELINE ==================== -->
+    <section class="slide flex-col justify-center" data-title="Metodologia &amp; Pipeline">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-accent mb-2">05 · Desenho Metodológico</p>
+        <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
+          Pipeline Passo a Passo do Estudo
+        </h2>
+        <p class="text-sm text-muted mt-1">Clique em cada etapa do fluxograma para inspecionar os detalhes técnicos.</p>
+      </div>
+
+      <!-- Clickable Pipeline Steps -->
+      <div id="pipelineGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 mb-6">
+        <!-- Populated via JS -->
+      </div>
+
+      <!-- Selected Step Detail Panel -->
+      <div id="pipelineDetail" class="bg-white border-2 border-line rounded-xl p-6 shadow-sm">
+        <!-- Populated via JS -->
+      </div>
+
+      <!-- Mini Skewness Note -->
+      <div class="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-surface border border-line rounded-lg px-4 py-3 text-xs text-muted">
+        <span><strong class="text-ink">Nota de EDA (Skewness):</strong> A maioria das variáveis apresenta elevada assimetria. Apenas <code class="bg-white px-1.5 py-0.5 rounded border border-line text-ink">current_assets_to_total_assets</code> (0,25) e <code class="bg-white px-1.5 py-0.5 rounded border border-line text-ink">fixed_assets_to_assets</code> (-0,24) são simétricas.</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: RESULTADOS (TABELA 5 - INTERATIVO) ==================== -->
+    <section class="slide flex-col justify-center" data-title="Resultados: Comparação de Modelos">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest text-accent mb-1">06 · Resultados (Tabela 5)</p>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+            Comparação Interativa de Modelos
+          </h2>
+        </div>
+
+        <!-- Highlight Badge -->
+        <div class="inline-flex items-center gap-3 bg-[#FFF5F5] border border-accent/40 rounded-lg px-4 py-2">
+          <div class="w-2 h-8 bg-accent rounded-full"></div>
+          <div class="text-xs">
+            <p class="font-bold text-accent uppercase tracking-wider">Melhor Modelo: XGBoost + SMOTE</p>
+            <p class="text-ink font-semibold tabular-nums">Acc: 98,9% · F1: 0,978 · AUC-PR: 0,994</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="bg-surface border border-line rounded-xl p-4 mb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- Sampling filter -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold text-muted uppercase mr-1">Amostragem:</span>
+          <button type="button" data-sample="both" class="sample-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-ink text-white cursor-pointer transition">Ambos</button>
+          <button type="button" data-sample="smote" class="sample-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition">SMOTE</button>
+          <button type="button" data-sample="rus" class="sample-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition">RUS</button>
+        </div>
+
+        <!-- Metric filter -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-semibold text-muted uppercase mr-1">Métrica:</span>
+          <button type="button" data-metric="accuracy" class="metric-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-accent text-white cursor-pointer transition">Accuracy</button>
+          <button type="button" data-metric="auc_test" class="metric-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition">AUC-ROC Test</button>
+          <button type="button" data-metric="auc_pr" class="metric-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition">AUC-PR</button>
+          <button type="button" data-metric="precision" class="metric-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition">Precision</button>
+          <button type="button" data-metric="f1" class="metric-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition">F1-Score</button>
+          <button type="button" data-metric="recall" class="metric-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition">Recall</button>
+        </div>
+      </div>
+
+      <!-- Chart Container -->
+      <div class="bg-white border border-line rounded-xl p-4 sm:p-5 h-[300px] sm:h-[340px] relative">
+        <canvas id="modelsChart"></canvas>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: FEATURE IMPORTANCE (INTERATIVO) ==================== -->
+    <section class="slide flex-col justify-center" data-title="Feature Importance">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-widest text-accent mb-1">07 · Explicabilidade (Figuras 3 e 4)</p>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+            Feature Importance: Rácios Mais Relevantes
+          </h2>
+        </div>
+
+        <!-- Model Toggle -->
+        <div class="inline-flex bg-surface p-1 rounded-lg border border-line">
+          <button type="button" id="fiXgbBtn" class="px-4 py-1.5 rounded-md text-xs font-bold bg-accent text-white cursor-pointer transition">XGBoost + SMOTE</button>
+          <button type="button" id="fiRfBtn" class="px-4 py-1.5 rounded-md text-xs font-bold text-ink hover:bg-white cursor-pointer transition">Random Forest + SMOTE</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+        <div class="lg:col-span-2 bg-white border border-line rounded-xl p-4 sm:p-5 h-[340px] sm:h-[370px]">
+          <canvas id="featureImportanceChart"></canvas>
+        </div>
+
+        <div class="bg-[#F8F9FA] border border-line rounded-xl p-5 flex flex-col justify-between">
+          <div>
+            <h3 id="fiSummaryTitle" class="text-sm font-bold uppercase tracking-wider text-accent mb-3">
+              Destaque: XGBoost + SMOTE
+            </h3>
+            <p id="fiSummaryText" class="text-sm text-muted leading-relaxed mb-4">
+              O indicador <code class="bg-white px-1.5 py-0.5 rounded border border-line text-ink font-semibold">operating_profit_per_share</code> concentra <strong>66%</strong> da importância relativa, seguido de <code class="bg-white px-1 rounded border border-line text-ink">operating_margin</code> (6%) e variáveis temporais.
+            </p>
+          </div>
+          <div class="bg-white border border-line rounded-lg p-4 text-xs text-muted">
+            <p class="font-bold text-ink mb-1">Insight Estrutural</p>
+            <p>Métricas de <strong>rentabilidade operacional</strong> e <strong>cobertura de juros</strong> dominam ambos os modelos. Indicadores setoriais têm peso residual.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: DISCUSSÃO & RELAÇÃO COM LITERATURA ==================== -->
+    <section class="slide flex-col justify-center" data-title="Discussão &amp; Literatura">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-accent mb-2">08 · Discussão</p>
+        <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
+          Discussão &amp; Relação com Outros Artigos Lidos
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+        <div class="bg-white border border-line rounded-xl p-6">
+          <h3 class="text-base font-bold text-ink mb-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-accent"></span>
+            Convergência com a Literatura
+          </h3>
+          <ul class="space-y-3 text-sm text-muted">
+            <li class="border-b border-[#F0F0F0] pb-2">
+              <strong class="text-ink">Barboza et al. (2017):</strong> Random Forest e boosting superam modelos clássicos (Altman Z-Score, Logit) na previsão de falência.
+            </li>
+            <li class="border-b border-[#F0F0F0] pb-2">
+              <strong class="text-ink">Rahman &amp; Zhu (2024) e Shen et al. (2020):</strong> Modelos de árvores dominam redes simples e SVM em dados financeiros desbalanceados.
+            </li>
+            <li>
+              <strong class="text-ink">Tissaoui et al. (2022):</strong> Elevada capacidade preditiva do XGBoost em relações não lineares complexas.
+            </li>
+          </ul>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6">
+          <h3 class="text-base font-bold text-ink mb-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-ink"></span>
+            Tendências Recentes (Variáveis Não-Financeiras)
+          </h3>
+          <ul class="space-y-3 text-sm text-muted">
+            <li class="border-b border-[#F0F0F0] pb-2">
+              <strong class="text-ink">Altman et al. (2022):</strong> A adição de variáveis de pagamento, alterações de gestão e antiguidade de colaboradores melhora o poder preditivo.
+            </li>
+            <li>
+              <strong class="text-ink">Citterio (2024) e Huang et al. (2024):</strong> Destacam a relevância de variáveis <strong>ESG</strong>, governação e relatórios de responsabilidade social em sistemas de alerta precoce.
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Stakeholders -->
+      <div class="bg-surface border border-line rounded-xl p-5">
+        <p class="text-xs font-bold uppercase tracking-wider text-muted mb-3">Utilidade Prática para Stakeholders</p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs sm:text-sm">
+          <div class="bg-white p-3 rounded-lg border border-line"><strong class="text-ink block mb-0.5">Gestão Interna</strong>Monitorização proativa de margens e reestruturação.</div>
+          <div class="bg-white p-3 rounded-lg border border-line"><strong class="text-ink block mb-0.5">Investidores</strong>Avaliação de risco antes da alocação de capital.</div>
+          <div class="bg-white p-3 rounded-lg border border-line"><strong class="text-ink block mb-0.5">Credores / Bancos</strong>Redução do risco de crédito e incumprimento.</div>
+          <div class="bg-white p-3 rounded-lg border border-line"><strong class="text-ink block mb-0.5">Reguladores</strong>Intervenção atempada em empresas em risco sistémico.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: ANÁLISE CRÍTICA GLOBAL ==================== -->
+    <section class="slide flex-col justify-center" data-title="Análise Crítica Global">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-accent mb-2">09 · Avaliação Crítica</p>
+        <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
+          Análise Crítica Global: Pontos Fortes vs. Limitações
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Strengths -->
+        <div class="bg-surface border border-line rounded-xl p-6">
+          <h3 class="text-lg font-bold text-ink mb-4 flex items-center gap-2 pb-3 border-b border-line">
+            <svg class="w-5 h-5 text-ink" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            Pontos Fortes
+          </h3>
+          <ul class="space-y-3 text-sm text-inkSoft">
+            <li class="flex gap-2.5"><span class="text-ink font-bold">·</span><span>Amostra extensa de <strong>10 anos</strong> (4.370 observações) e <strong>69 rácios financeiros</strong> abrangentes.</span></li>
+            <li class="flex gap-2.5"><span class="text-ink font-bold">·</span><span>Comparação sistemática entre múltiplos paradigmas (DT, RF, XGBoost, LSTM, SVM) com <strong>RUS vs. SMOTE</strong>.</span></li>
+            <li class="flex gap-2.5"><span class="text-ink font-bold">·</span><span>Uso de métricas adequadas ao desbalanceamento (<strong>AUC-PR, F1-Score, Recall</strong>), indo além da simples Accuracy.</span></li>
+            <li class="flex gap-2.5"><span class="text-ink font-bold">·</span><span>Preocupação com interpretabilidade via <strong>Feature Importance</strong> e SHAP/Permutation.</span></li>
+          </ul>
+        </div>
+
+        <!-- Weaknesses / Red Alerts -->
+        <div class="bg-[#FFF8F8] border-2 border-accent rounded-xl p-6">
+          <h3 class="text-lg font-bold text-accent mb-4 flex items-center gap-2 pb-3 border-b border-accent/20">
+            <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+            Limitações &amp; Alertas Metodológicos
+          </h3>
+          <ul class="space-y-3 text-sm text-inkSoft">
+            <li class="flex gap-2.5"><span class="text-accent font-bold">!</span><span><strong>Possível Data Leakage Temporal:</strong> Split aleatório estratificado 80/20 mistura anos (e inclui <code class="text-xs bg-white px-1 rounded border border-accent/20">year</code> como feature) em vez de validação <em>out-of-time</em>.</span></li>
+            <li class="flex gap-2.5"><span class="text-accent font-bold">!</span><span><strong>SMOTE e Imputação:</strong> Risco de vazamento se SMOTE não for aplicado estritamente dentro do treino. Imputar faltas com <code class="text-xs bg-white px-1 rounded border border-accent/20">0.0001</code> pode distorcer rácios.</span></li>
+            <li class="flex gap-2.5"><span class="text-accent font-bold">!</span><span><strong>Definição de Y Restrita:</strong> Apenas EBIT negativo como proxy de <em>distress</em> não equivale necessariamente a falência legal/insolvência.</span></li>
+            <li class="flex gap-2.5"><span class="text-accent font-bold">!</span><span><strong>Generalização Setorial:</strong> Agrupar todos os setores (incluindo financeiros) gera viés — limitação reconhecida pelos autores.</span></li>
+            <li class="flex gap-2.5"><span class="text-accent font-bold">!</span><span><strong>Inconsistência Textual Menor:</strong> Na p. 19 refere Acc 91,88% / AUC 87,61% para XGBoost+SMOTE antes da Tabela 5 final (98,9%).</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: NOVOS INSIGHTS ==================== -->
+    <section class="slide flex-col justify-center" data-title="Novos Insights">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-accent mb-2">10 · Contributos</p>
+        <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
+          Novos Insights para o Nosso Tópico de Investigação
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div class="bg-white border border-line rounded-xl p-6 hover:border-accent transition">
+          <span class="inline-block text-2xl font-extrabold text-accent mb-2 tabular-nums">01</span>
+          <h3 class="text-lg font-bold text-ink mb-2">Domínio de Indicadores Operacionais</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Métricas como <strong>operating_margin</strong>, <strong>operating_profit_per_share</strong> e <strong>interest_coverage_ratio</strong> superam variáveis puras de estrutura ou setor.
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 hover:border-accent transition">
+          <span class="inline-block text-2xl font-extrabold text-accent mb-2 tabular-nums">02</span>
+          <h3 class="text-lg font-bold text-ink mb-2">O Balanceamento é Determinante</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            O uso de <strong>SMOTE</strong> elevou consistentemente o desempenho na classe minoritária (no XGBoost, AUC-PR subiu de <strong>0,982 → 0,994</strong> e F1 de 0,938 → 0,978).
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 hover:border-accent transition">
+          <span class="inline-block text-2xl font-extrabold text-accent mb-2 tabular-nums">03</span>
+          <h3 class="text-lg font-bold text-ink mb-2">Complexidade ≠ Melhor Desempenho</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            Em dados tabulares não-temporais, <strong>LSTM</strong> teve pior desempenho (AUC Test 0,850) e maior tempo de treino do que modelos baseados em árvores (XGBoost/RF).
+          </p>
+        </div>
+
+        <div class="bg-white border border-line rounded-xl p-6 hover:border-accent transition">
+          <span class="inline-block text-2xl font-extrabold text-accent mb-2 tabular-nums">04</span>
+          <h3 class="text-lg font-bold text-ink mb-2">Oportunidade: Dados Não-Financeiros</h3>
+          <p class="text-sm text-muted leading-relaxed">
+            A literatura citada evidencia que integrar variáveis de <strong>ESG, governação e comportamento de pagamento</strong> pode enriquecer significativamente os modelos futuros.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: APLICAÇÃO AO PROJETO DE TESE ==================== -->
+    <section class="slide flex-col justify-center" data-title="Aplicação à Tese">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-accent mb-2">11 · Roadmap Prático</p>
+        <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
+          Aplicação da Metodologia ao Nosso Projeto de Tese
+        </h2>
+        <p class="text-sm text-muted mt-1">Checklist interativa para orientar o desenho experimental (marque os itens planeados).</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Adopt -->
+        <div class="bg-surface border border-line rounded-xl p-6">
+          <h3 class="text-base font-bold uppercase tracking-wider text-ink mb-4 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-sm bg-ink"></span>
+            O que Adotar
+          </h3>
+          <div class="space-y-3 text-sm">
+            <label class="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-line hover:border-ink transition">
+              <input type="checkbox" class="thesis-check mt-0.5 accent-ink w-4 h-4 shrink-0" />
+              <span><strong>Pipeline estruturado:</strong> Baseline → Tuning de hiperparâmetros → Explicabilidade (SHAP).</span>
+            </label>
+            <label class="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-line hover:border-ink transition">
+              <input type="checkbox" class="thesis-check mt-0.5 accent-ink w-4 h-4 shrink-0" />
+              <span><strong>Modelos de referência:</strong> XGBoost e Random Forest como principais <em>benchmarks</em>.</span>
+            </label>
+            <label class="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-line hover:border-ink transition">
+              <input type="checkbox" class="thesis-check mt-0.5 accent-ink w-4 h-4 shrink-0" />
+              <span><strong>Métricas de desbalanceamento:</strong> Priorizar AUC-PR, F1-Score e Recall.</span>
+            </label>
+            <label class="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-line hover:border-ink transition">
+              <input type="checkbox" class="thesis-check mt-0.5 accent-ink w-4 h-4 shrink-0" />
+              <span><strong>Balanceamento de classes:</strong> Testar SMOTE face a abordagens sem reamostragem.</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Adapt / Improve -->
+        <div class="bg-[#FFF8F8] border border-accent/40 rounded-xl p-6">
+          <h3 class="text-base font-bold uppercase tracking-wider text-accent mb-4 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-sm bg-accent"></span>
+            O que Adaptar / Melhorar
+          </h3>
+          <div class="space-y-3 text-sm">
+            <label class="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-accent/20 hover:border-accent transition">
+              <input type="checkbox" class="thesis-check mt-0.5 accent-[#BF2723] w-4 h-4 shrink-0" />
+              <span><strong>Validação Temporal:</strong> Usar <em>expanding/rolling window</em> para eliminar <em>data leakage</em> temporal.</span>
+            </label>
+            <label class="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-accent/20 hover:border-accent transition">
+              <input type="checkbox" class="thesis-check mt-0.5 accent-[#BF2723] w-4 h-4 shrink-0" />
+              <span><strong>Pipelines Estritos:</strong> Aplicar SMOTE e imputação estritamente dentro de folds de treino/CV.</span>
+            </label>
+            <label class="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-accent/20 hover:border-accent transition">
+              <input type="checkbox" class="thesis-check mt-0.5 accent-[#BF2723] w-4 h-4 shrink-0" />
+              <span><strong>Target Robusto:</strong> Utilizar falência legal, insolvência ou critérios compostos em vez de apenas EBIT.</span>
+            </label>
+            <label class="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-accent/20 hover:border-accent transition">
+              <input type="checkbox" class="thesis-check mt-0.5 accent-[#BF2723] w-4 h-4 shrink-0" />
+              <span><strong>Separação Setorial &amp; Macro:</strong> Isolar/excluir setor financeiro e integrar variáveis macroeconómicas/ESG.</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER NAVIGATION -->
+  <footer class="sticky bottom-0 z-40 bg-white/95 backdrop-blur border-t border-line px-4 sm:px-8 h-14 flex items-center justify-between">
+    <button id="prevBtn" type="button"
+      class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md border border-line bg-white hover:bg-surface text-sm font-medium text-ink disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition">
+      ← Anterior
+    </button>
+
+    <div class="hidden sm:flex items-center gap-1.5" id="dotPagination"></div>
+    <span id="slideCounterFooter" class="sm:hidden text-xs font-semibold tabular-nums text-muted">1 / 11</span>
+
+    <button id="nextBtn" type="button"
+      class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-ink hover:bg-accent text-white text-sm font-medium disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition">
+      Próximo →
+    </button>
+  </footer>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const totalSlides = slides.length;
+    let currentSlide = 0;
+
+    // UI References
+    const progressBar = document.getElementById('progressBar');
+    const slideCounterHeader = document.getElementById('slideCounterHeader');
+    const slideCounterFooter = document.getElementById('slideCounterFooter');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const dotPagination = document.getElementById('dotPagination');
+    const indexList = document.getElementById('indexList');
+    const indexToggleBtn = document.getElementById('indexToggleBtn');
+    const indexDropdown = document.getElementById('indexDropdown');
+
+    // Build Dots & Index Dropdown
+    slides.forEach((slide, idx) => {
+      const title = slide.dataset.title || `Slide ${idx + 1}`;
+
+      // Pagination dot
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'w-2 h-2 rounded-full bg-line hover:bg-muted transition cursor-pointer';
+      dot.title = `${idx + 1}. ${title}`;
+      dot.addEventListener('click', () => goToSlide(idx));
+      dotPagination.appendChild(dot);
+
+      // Dropdown item
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'w-full text-left px-4 py-2.5 text-sm hover:bg-surface flex items-center gap-3 transition cursor-pointer';
+      item.innerHTML = `<span class="text-xs font-bold tabular-nums w-6 text-muted">${String(idx + 1).padStart(2, '0')}</span><span class="truncate text-ink">${title}</span>`;
+      item.addEventListener('click', () => {
+        goToSlide(idx);
+        indexDropdown.classList.add('hidden');
+        indexToggleBtn.setAttribute('aria-expanded', 'false');
+      });
+      indexList.appendChild(item);
+    });
+
+    function goToSlide(index) {
+      if (index < 0 || index >= totalSlides) return;
+      slides[currentSlide].classList.remove('active');
+      currentSlide = index;
+      slides[currentSlide].classList.add('active');
+
+      // Progress & counters
+      const pct = ((currentSlide + 1) / totalSlides) * 100;
+      progressBar.style.width = `${pct}%`;
+      slideCounterHeader.textContent = `${currentSlide + 1} / ${totalSlides}`;
+      slideCounterFooter.textContent = `${currentSlide + 1} / ${totalSlides}`;
+
+      prevBtn.disabled = currentSlide === 0;
+      nextBtn.disabled = currentSlide === totalSlides - 1;
+
+      // Update dots
+      Array.from(dotPagination.children).forEach((d, i) => {
+        d.className = i === currentSlide
+          ? 'w-5 h-2 rounded-full bg-accent transition-all cursor-pointer'
+          : 'w-2 h-2 rounded-full bg-line hover:bg-muted transition-all cursor-pointer';
+      });
+
+      // Resize charts cleanly when entering their slide
+      if (currentSlide === 5 && modelsChart) modelsChart.resize();
+      if (currentSlide === 6 && fiChart) fiChart.resize();
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    prevBtn.addEventListener('click', () => goToSlide(currentSlide - 1));
+    nextBtn.addEventListener('click', () => goToSlide(currentSlide + 1));
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        goToSlide(currentSlide + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        goToSlide(currentSlide - 1);
+      } else if (e.key === 'Escape') {
+        indexDropdown.classList.add('hidden');
+        indexToggleBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    // Dropdown toggle
+    indexToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isHidden = indexDropdown.classList.toggle('hidden');
+      indexToggleBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+    document.addEventListener('click', () => {
+      indexDropdown.classList.add('hidden');
+      indexToggleBtn.setAttribute('aria-expanded', 'false');
+    });
+
+    // Fullscreen toggle
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const fsEnterIcon = document.getElementById('fsEnterIcon');
+    const fsExitIcon = document.getElementById('fsExitIcon');
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      const isFs = Boolean(document.fullscreenElement);
+      fsEnterIcon.classList.toggle('hidden', isFs);
+      fsExitIcon.classList.toggle('hidden', !isFs);
+    });
+
+    // ==================== SLIDE 3: INTERACTIVE TIMELINE ====================
+    const timelineData = [
+      { year: '1932', author: 'Fitzpatrick', desc: 'Análise pioneira de rácios financeiros para distinguir empresas bem-sucedidas de falidas, sem recurso a modelos estatísticos.' },
+      { year: '1968', author: 'Altman', desc: 'Introduz a Análise Discriminante Múltipla (MDA) e o icónico Z-Score, ainda amplamente usado na prática financeira.' },
+      { year: '1980', author: 'Ohlson', desc: 'Formula o modelo Logit probabilístico, recomendando amostras amplas e 9 variáveis financeiras base (Size, TLTA, WCTA, etc.).' },
+      { year: '1984', author: 'Zmijewski', desc: 'Propõe o modelo Probit para mitigar vieses de seleção amostral em grandes bases de empresas.' },
+      { year: '2001', author: 'Shumway', desc: 'Introduz o Hazard Model, incorporando a dimensão temporal e retornos passados na previsão de falência.' },
+      { year: '2017–2024', author: 'Era do ML', desc: 'Barboza et al. (2017), Rahman & Zhu (2024) e Kristanti et al. (2024) demonstram a superioridade de XGBoost, RF e redes neuronais.' },
+    ];
+
+    const timelineButtons = document.getElementById('timelineButtons');
+    const timelineDetail = document.getElementById('timelineDetail');
+
+    function renderTimeline(activeIdx) {
+      Array.from(timelineButtons.children).forEach((btn, i) => {
+        btn.className = i === activeIdx
+          ? 'px-3 py-2.5 rounded-lg text-left border-2 border-accent bg-white shadow-sm cursor-pointer transition'
+          : 'px-3 py-2.5 rounded-lg text-left border border-line bg-white hover:border-muted cursor-pointer transition';
+      });
+      const item = timelineData[activeIdx];
+      timelineDetail.innerHTML = `
+        <div class="flex items-center gap-2 mb-1.5">
+          <span class="px-2 py-0.5 rounded bg-accent text-white text-xs font-bold tabular-nums">${item.year}</span>
+          <span class="text-base font-bold text-ink">${item.author}</span>
+        </div>
+        <p class="text-sm text-muted leading-relaxed">${item.desc}</p>
+      `;
+    }
+
+    timelineData.forEach((item, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.innerHTML = `<span class="block text-xs font-bold text-accent tabular-nums">${item.year}</span><span class="block text-xs font-semibold text-ink truncate">${item.author}</span>`;
+      btn.addEventListener('click', () => renderTimeline(i));
+      timelineButtons.appendChild(btn);
+    });
+    renderTimeline(5);
+
+    // ==================== SLIDE 4: RATIO TABS ====================
+    const ratioCategories = {
+      rentabilidade: [
+        { code: 'X1–X3', name: 'ROA (A, B, C)', desc: 'Retorno sobre o ativo antes/depois de juros, impostos e depreciação.' },
+        { code: 'X4', name: 'Operating Margin', desc: 'Margem operacional face às vendas.' },
+        { code: 'X5–X6', name: 'Gross &amp; Operating Profit Ratio', desc: 'Lucro bruto realizado e rácio de resultado operacional.' },
+        { code: 'X15–X16', name: 'Profit per Share', desc: 'Lucro operacional e lucro líquido por ação.' },
+        { code: 'X63 / X65', name: 'Net Income Ratios', desc: 'Resultado líquido sobre Ativo Total e Capitais Próprios.' },
+        { code: 'X17–X21', name: 'Growth Rates', desc: 'Taxas de crescimento do lucro operacional, líquido e ROA.' },
+      ],
+      liquidez: [
+        { code: 'X22', name: 'Current Ratio', desc: 'Ativo corrente sobre passivo corrente.' },
+        { code: 'X23', name: 'Quick Ratio', desc: 'Liquidez reduzida (exclui inventários).' },
+        { code: 'X32', name: 'Working Capital / Total Assets', desc: 'Fundo de maneio face ao ativo total.' },
+        { code: 'X35', name: 'Cash / Total Assets', desc: 'Peso de caixa e equivalentes no ativo total.' },
+        { code: 'X36–X37', name: 'Quick &amp; Cash / Current Liab.', desc: 'Cobertura do passivo de curto prazo por liquidez imediata.' },
+        { code: 'X45', name: 'LT Liab. / Current Assets', desc: 'Passivo de longo prazo face ao ativo circulante.' },
+      ],
+      solvabilidade: [
+        { code: 'X24–X25', name: 'Debt Ratio % &amp; Total Debt/Net Worth', desc: 'Grau de alavancagem e endividamento global.' },
+        { code: 'X26 / X69', name: 'Net Worth / Assets &amp; Equity / Liab.', desc: 'Autonomia financeira e solvabilidade estrutural.' },
+        { code: 'X66', name: 'Liability to Equity', desc: 'Relação entre passivo total e capital próprio.' },
+        { code: 'X67', name: 'Interest Coverage Ratio', desc: 'Capacidade de cobertura dos encargos financeiros.' },
+        { code: 'X38 / X44', name: 'Current Liab. Ratios', desc: 'Peso do passivo corrente no ativo, vendas e capital próprio.' },
+        { code: 'X54 / X56', name: 'Maturity Structure', desc: 'Passivo corrente no total e capital próprio face à dívida LP.' },
+      ],
+      eficiencia: [
+        { code: 'X27', name: 'Total Asset Turnover', desc: 'Rotação do ativo total.' },
+        { code: 'X28–X29', name: 'Receivables &amp; Inventory Turnover', desc: 'Eficiência na cobrança e rotação de stocks.' },
+        { code: 'X30–X31', name: 'Fixed Asset &amp; Net Worth Turnover', desc: 'Produtividade do imobilizado e do capital próprio.' },
+        { code: 'X10 / X14', name: 'Cash Flow Ratio &amp; per Share', desc: 'Capacidade de geração de caixa operacional.' },
+        { code: 'X57–X58', name: 'Cash Flow / Assets &amp; Liability', desc: 'Cobertura de ativos e dívida por fluxos de caixa.' },
+        { code: 'X59–X60', name: 'CFO to Assets &amp; CF to Equity', desc: 'Fluxo de caixa operacional sobre ativo e capital.' },
+      ],
+    };
+
+    const ratioContent = document.getElementById('ratioContent');
+    function renderRatios(cat) {
+      ratioContent.innerHTML = ratioCategories[cat].map(r => `
+        <div class="bg-white border border-line rounded-lg p-3.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-ink">${r.name}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface text-accent border border-line">${r.code}</span>
+          </div>
+          <p class="text-xs text-muted leading-snug">${r.desc}</p>
+        </div>
+      `).join('');
+    }
+
+    document.querySelectorAll('.ratio-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ratio-tab').forEach(b => {
+          b.className = 'ratio-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-ink border border-line hover:bg-surface cursor-pointer transition';
+        });
+        btn.className = 'ratio-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-accent text-white cursor-pointer transition';
+        renderRatios(btn.dataset.cat);
+      });
+    });
+    renderRatios('rentabilidade');
+
+    // ==================== SLIDE 5: INTERACTIVE PIPELINE ====================
+    const pipelineSteps = [
+      { num: '1', title: 'Recolha', full: 'Recolha e Preparação de Dados', detail: 'Compilação de 10 anos de relatórios financeiros (2013–2022) de 437 empresas cotadas na Indonesia Stock Exchange (IDX), totalizando 4.370 observações multissetoriais e 72 features.' },
+      { num: '2', title: 'Limpeza', full: 'Pré-processamento &amp; Imputação', detail: 'Substituição de ruído (#DIV/0!, #VALUE!, #REF!, "-") por NaN; conversão seletiva para float; imputação de valores em falta por uma constante reduzida (0,0001).' },
+      { num: '3', title: 'EDA', full: 'Análise Exploratória &amp; Skewness', detail: 'Avaliação da distribuição e assimetria das variáveis numéricas via gráficos de skewness, identificando fortes desvios face à normalidade na maioria dos rácios.' },
+      { num: '4', title: 'Split 80/20', full: 'Feature Engineering &amp; Partição', detail: 'Remoção de company_code; one-hot encoding de ano (year) e setor (sektor); divisão estratificada 80% treino / 20% teste com random_state=42.' },
+      { num: '5', title: 'Balanceamento', full: 'RUS vs. SMOTE', detail: 'Comparação entre Random Under-Sampling (reduz a classe maioritária) e SMOTE (cria amostras sintéticas da classe minoritária) para corrigir o desbalanceamento (14,9% distress).' },
+      { num: '6', title: 'Modelação', full: 'Treino &amp; Hyperparameter Tuning', detail: 'Criação de modelos baseline e otimização de hiperparâmetros para Random Forest, XGBoost, LSTM (50 unidades, ReLU/Sigmoid) e SVM. Rastreio via plataforma Neptune.' },
+      { num: '7', title: 'Avaliação', full: 'Métricas &amp; Feature Importance', detail: 'Avaliação com Accuracy, AUC-ROC, AUC Precision-Recall, Precision, F1-Score e Recall. Interpretabilidade via importância intrínseca, SHAP e permutation importance.' },
+    ];
+
+    const pipelineGrid = document.getElementById('pipelineGrid');
+    const pipelineDetail = document.getElementById('pipelineDetail');
+
+    function renderPipeline(activeIdx) {
+      Array.from(pipelineGrid.children).forEach((el, i) => {
+        el.classList.toggle('active', i === activeIdx);
+      });
+      const step = pipelineSteps[activeIdx];
+      pipelineDetail.innerHTML = `
+        <div class="flex items-center gap-3 mb-2">
+          <span class="w-8 h-8 rounded-lg bg-accent text-white font-bold text-sm flex items-center justify-center">${step.num}</span>
+          <h3 class="text-lg font-bold text-ink">${step.full}</h3>
+        </div>
+        <p class="text-sm sm:text-base text-muted leading-relaxed pl-11">${step.detail}</p>
+      `;
+    }
+
+    pipelineSteps.forEach((s, i) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'pipeline-step text-left bg-[#F8F9FA] border border-line rounded-xl p-3.5 transition cursor-pointer hover:border-ink';
+      card.innerHTML = `
+        <span class="step-badge inline-flex w-6 h-6 rounded-md bg-ink text-white text-xs font-bold items-center justify-center mb-2 transition">${s.num}</span>
+        <span class="block text-xs font-bold text-ink">${s.title}</span>
+      `;
+      card.addEventListener('click', () => renderPipeline(i));
+      pipelineGrid.appendChild(card);
+    });
+    renderPipeline(0);
+
+    // ==================== SLIDE 6: MODELS COMPARISON CHART ====================
+    const modelsData = {
+      labels: ['XGBoost', 'Random Forest', 'LSTM', 'SVM'],
+      metrics: {
+        accuracy:  { label: 'Accuracy',            rus: [0.966, 0.957, 0.851, 0.870], smote: [0.989, 0.974, 0.923, 0.903] },
+        auc_test:  { label: 'AUC-ROC (Teste)',     rus: [0.977, 0.968, 0.859, 0.866], smote: [0.981, 0.981, 0.850, 0.835] },
+        auc_pr:    { label: 'AUC Precision-Recall',rus: [0.982, 0.962, 0.619, 0.656], smote: [0.994, 0.978, 0.751, 0.680] },
+        precision: { label: 'Precision',           rus: [0.908, 0.889, 0.737, 0.756], smote: [0.975, 0.926, 0.848, 0.803] },
+        f1:        { label: 'F1-Score',            rus: [0.938, 0.922, 0.771, 0.791], smote: [0.978, 0.951, 0.849, 0.818] },
+        recall:    { label: 'Recall',              rus: [0.977, 0.968, 0.859, 0.866], smote: [0.981, 0.981, 0.850, 0.835] },
+      }
+    };
+
+    let currentSample = 'both';
+    let currentMetric = 'accuracy';
+    const ctxModels = document.getElementById('modelsChart').getContext('2d');
+
+    function buildModelsDatasets() {
+      const m = modelsData.metrics[currentMetric];
+      const sets = [];
+      if (currentSample === 'both' || currentSample === 'smote') {
+        sets.push({
+          label: `${m.label} (SMOTE)`,
+          data: m.smote,
+          backgroundColor: '#BF2723',
+          borderRadius: 6,
+          barPercentage: 0.78,
+          categoryPercentage: 0.68,
+        });
+      }
+      if (currentSample === 'both' || currentSample === 'rus') {
+        sets.push({
+          label: `${m.label} (RUS)`,
+          data: m.rus,
+          backgroundColor: '#222222',
+          borderRadius: 6,
+          barPercentage: 0.78,
+          categoryPercentage: 0.68,
+        });
+      }
+      return sets;
+    }
+
+    const modelsChart = new Chart(ctxModels, {
+      type: 'bar',
+      data: {
+        labels: modelsData.labels,
+        datasets: buildModelsDatasets(),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top', labels: { font: { family: 'Inter', weight: '600', size: 12 }, color: '#111111' } },
+          tooltip: {
+            backgroundColor: '#111111',
+            titleFont: { family: 'Inter', weight: '700' },
+            bodyFont: { family: 'Inter' },
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${ctx.raw.toFixed(3)}`
+            }
+          }
+        },
+        scales: {
+          y: {
+            min: 0.5,
+            max: 1.02,
+            grid: { color: '#EFEFEF' },
+            ticks: { color: '#555555', font: { family: 'Inter', size: 11 } }
+          },
+          x: {
+            grid: { display: false },
+            ticks: { color: '#111111', font: { family: 'Inter', weight: '600', size: 12 } }
+          }
+        }
+      }
+    });
+
+    function updateModelsChart() {
+      modelsChart.data.datasets = buildModelsDatasets();
+      modelsChart.update();
+    }
+
+    document.querySelectorAll('.sample-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.sample-btn').forEach(b => {
+          b.className = 'sample-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition';
+        });
+        btn.className = 'sample-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-ink text-white cursor-pointer transition';
+        currentSample = btn.dataset.sample;
+        updateModelsChart();
+      });
+    });
+
+    document.querySelectorAll('.metric-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.metric-btn').forEach(b => {
+          b.className = 'metric-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white text-ink border border-line hover:bg-[#EAEAEA] cursor-pointer transition';
+        });
+        btn.className = 'metric-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-accent text-white cursor-pointer transition';
+        currentMetric = btn.dataset.metric;
+        updateModelsChart();
+      });
+    });
+
+    // ==================== SLIDE 7: FEATURE IMPORTANCE CHART ====================
+    const fiData = {
+      xgb: {
+        title: 'Destaque: XGBoost + SMOTE',
+        summary: 'O indicador <code class="bg-white px-1.5 py-0.5 rounded border border-line text-ink font-semibold">operating_profit_per_share</code> concentra <strong>66%</strong> da importância relativa, seguido de <code class="bg-white px-1 rounded border border-line text-ink">operating_margin</code> (6%) e variáveis temporais.',
+        labels: [
+          'operating_profit_per_share', 'operating_margin', 'year_2021', 'year_2018',
+          'interest_coverage_ratio', 'year_2013', 'income_to_total_expense', 'quick_ratio',
+          'operating_profit_ratio', 'operating_profit_growth_rate'
+        ],
+        values: [0.66, 0.06, 0.05, 0.04, 0.02, 0.02, 0.01, 0.01, 0.01, 0.01],
+      },
+      rf: {
+        title: 'Destaque: Random Forest + SMOTE',
+        summary: 'Importância mais distribuída: <code class="bg-white px-1.5 py-0.5 rounded border border-line text-ink font-semibold">operating_margin</code> lidera (15%), seguido de <code class="bg-white px-1 rounded border border-line text-ink">operating_profit_per_share</code> (11%) e <code class="bg-white px-1 rounded border border-line text-ink">income_to_total_expense</code> (11%).',
+        labels: [
+          'operating_margin', 'operating_profit_per_share', 'income_to_total_expense',
+          'tax_interest_depreciation', 'net_income_flag', 'interest_rate_before_tax',
+          'interest_coverage_ratio', 'operating_profit_ratio', 'operating_capital_turnover_rate',
+          'operating_expense_ratio'
+        ],
+        values: [0.15, 0.11, 0.11, 0.09, 0.08, 0.06, 0.06, 0.06, 0.03, 0.02],
+      }
+    };
+
+    const ctxFi = document.getElementById('featureImportanceChart').getContext('2d');
+    const fiChart = new Chart(ctxFi, {
+      type: 'bar',
+      data: {
+        labels: fiData.xgb.labels,
+        datasets: [{
+          label: 'Feature Importance',
+          data: fiData.xgb.values,
+          backgroundColor: fiData.xgb.values.map((_, i) => i === 0 ? '#BF2723' : (i < 3 ? '#1A1A1A' : '#888888')),
+          borderRadius: 4,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#111111',
+            callbacks: {
+              label: (ctx) => `Importância: ${ctx.raw.toFixed(2)}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            grid: { color: '#EFEFEF' },
+            ticks: { color: '#555555', font: { family: 'Inter', size: 11 } }
+          },
+          y: {
+            grid: { display: false },
+            ticks: { color: '#111111', font: { family: 'Inter', size: 11 } }
+          }
+        }
+      }
+    });
+
+    const fiXgbBtn = document.getElementById('fiXgbBtn');
+    const fiRfBtn = document.getElementById('fiRfBtn');
+    const fiSummaryTitle = document.getElementById('fiSummaryTitle');
+    const fiSummaryText = document.getElementById('fiSummaryText');
+
+    function setFiModel(key) {
+      const d = fiData[key];
+      fiChart.data.labels = d.labels;
+      fiChart.data.datasets[0].data = d.values;
+      fiChart.data.datasets[0].backgroundColor = d.values.map((_, i) => i === 0 ? '#BF2723' : (i < 3 ? '#1A1A1A' : '#888888'));
+      fiChart.update();
+
+      fiSummaryTitle.textContent = d.title;
+      fiSummaryText.innerHTML = d.summary;
+
+      if (key === 'xgb') {
+        fiXgbBtn.className = 'px-4 py-1.5 rounded-md text-xs font-bold bg-accent text-white cursor-pointer transition';
+        fiRfBtn.className = 'px-4 py-1.5 rounded-md text-xs font-bold text-ink hover:bg-white cursor-pointer transition';
+      } else {
+        fiRfBtn.className = 'px-4 py-1.5 rounded-md text-xs font-bold bg-accent text-white cursor-pointer transition';
+        fiXgbBtn.className = 'px-4 py-1.5 rounded-md text-xs font-bold text-ink hover:bg-white cursor-pointer transition';
+      }
+    }
+
+    fiXgbBtn.addEventListener('click', () => setFiModel('xgb'));
+    fiRfBtn.addEventListener('click', () => setFiModel('rf'));
+
+    // Initialize slide 0
+    goToSlide(0);
+  </script>
+</body>
+</html>
